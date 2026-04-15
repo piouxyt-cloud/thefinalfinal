@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta charset="UTF-8">
+<title>The L🍀CK Search</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500&family=Inter:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+
+body{
+margin:0;
+background:linear-gradient(135deg,#020617,#0f172a);
+color:white;
+font-family:'Inter',sans-serif;
+display:flex;
+flex-direction:column;
+align-items:center;
+touch-action:none;
+-webkit-touch-callout:none;
+-webkit-user-select:none;
+user-select:none;
+}
+
+h1{
+margin-top:20px;
+font-size:28px;
+font-family:'Orbitron';
+text-shadow:0 0 15px #22c55e;
+}
+
+.grid{
+display:grid;
+grid-template-columns:repeat(10,1fr);
+gap:4px;
+width:92vw;
+max-width:420px;
+margin-top:20px;
+touch-action:none;
+}
+
+.cell{
+aspect-ratio:1;
+display:flex;
+align-items:center;
+justify-content:center;
+background:#020617;
+color:#22c55e;
+font-weight:bold;
+border-radius:10px;
+font-size:18px;
+text-shadow:0 0 6px #22c55e;
+touch-action:none;
+-webkit-touch-callout:none;
+-webkit-user-select:none;
+user-select:none;
+}
+
+.active{
+background:#22c55e;
+color:black;
+}
+
+.found{
+background:#3b82f6;
+color:white;
+}
+
+/* animation lettres trouvées */
+
+@keyframes foundGlow{
+0%{transform:scale(1);box-shadow:0 0 5px #3b82f6;}
+50%{transform:scale(1.3);box-shadow:0 0 25px #3b82f6;}
+100%{transform:scale(1);box-shadow:0 0 10px #3b82f6;}
+}
+
+.found-anim{
+animation:foundGlow .5s ease;
+}
+
+/* animation mots */
+
+@keyframes wordPop{
+0%{transform:scale(1);}
+50%{transform:scale(1.2);}
+100%{transform:scale(1);}
+}
+
+.word-found{
+color:#22c55e;
+text-shadow:0 0 10px #22c55e;
+animation:wordPop .4s;
+}
+
+button{
+padding:10px;
+margin:10px;
+border:none;
+border-radius:10px;
+background:#2563eb;
+color:white;
+cursor:pointer;
+touch-action:none;
+}
+
+#wordList{
+margin-top:20px;
+letter-spacing:2px;
+word-spacing:10px;
+text-align:center;
+max-width:90vw;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>The L🍀CK Search</h1>
+
+<button onclick="toggleMusic()">🎵 Music</button>
+<button onclick="restartGame()">🔄 Restart</button>
+
+<div id="grid" class="grid"></div>
+
+<h3>Words to find</h3>
+<div id="wordList"></div>
+
+<p id="result"></p>
+
+<audio id="music" loop>
+<source src="music.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+
+const size=10;
+const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+const allWords=[
+"EQUALITY","JUSTICE","FAIRNESS","PRIVILEGE",
+"POVERTY","WEALTH","SOCIETY","CLASS",
+"RIGHTS","ETHICS","POWER","STATUS",
+"RESPECT","FREEDOM","HUMAN"
+];
+
+let words=[];
+let grid=[];
+
+/* MUSIC */
+
+let musicPlaying=false;
+const music=document.getElementById("music");
+
+function toggleMusic(){
+musicPlaying?music.pause():music.play();
+musicPlaying=!musicPlaying;
+}
+
+/* GRID */
+
+function filterWords(){
+let filtered=allWords.filter(w=>w.length<=size);
+words=filtered.sort(()=>0.5-Math.random()).slice(0,8);
+}
+
+function generateGrid(){
+grid=[];
+for(let i=0;i<size;i++){
+grid[i]=[];
+for(let j=0;j<size;j++){
+grid[i][j]="";
+}
+}
+}
+
+function randomLetter(){
+return alphabet[Math.floor(Math.random()*alphabet.length)];
+}
+
+function placeWord(word){
+
+const dirs=[
+{dx:1,dy:0},{dx:-1,dy:0},
+{dx:0,dy:1},{dx:0,dy:-1},
+{dx:1,dy:1},{dx:-1,dy:-1},
+{dx:1,dy:-1},{dx:-1,dy:1}
+];
+
+let placed=false;
+
+while(!placed){
+
+let dir=dirs[Math.floor(Math.random()*dirs.length)];
+let row=Math.floor(Math.random()*size);
+let col=Math.floor(Math.random()*size);
+
+let fits=true;
+
+for(let i=0;i<word.length;i++){
+
+let r=row+dir.dy*i;
+let c=col+dir.dx*i;
+
+if(r<0||r>=size||c<0||c>=size){fits=false;break;}
+
+if(grid[r][c]!=="" && grid[r][c]!==word[i]){fits=false;break;}
+
+}
+
+if(fits){
+
+for(let i=0;i<word.length;i++){
+let r=row+dir.dy*i;
+let c=col+dir.dx*i;
+grid[r][c]=word[i];
+}
+
+placed=true;
+
+}
+
+}
+
+}
+
+function fillEmpty(){
+for(let i=0;i<size;i++){
+for(let j=0;j<size;j++){
+if(grid[i][j]===""){grid[i][j]=randomLetter();}
+}
+}
+}
+
+/* SETUP */
+
+function setupGame(){
+
+generateGrid();
+filterWords();
+words.forEach(placeWord);
+fillEmpty();
+
+displayGrid();
+updateList();
+
+foundWords=[];
+selectedCells=[];
+current="";
+direction=null;
+
+}
+
+/* DISPLAY */
+
+function displayGrid(){
+
+const g=document.getElementById("grid");
+g.innerHTML="";
+
+for(let i=0;i<size;i++){
+for(let j=0;j<size;j++){
+
+let cell=document.createElement("div");
+cell.className="cell";
+cell.innerText=grid[i][j];
+cell.dataset.row=i;
+cell.dataset.col=j;
+
+// Ajouter les événements tactiles directement sur chaque cellule
+cell.addEventListener("touchstart", handleTouchStart, {passive: false});
+cell.addEventListener("touchmove", handleTouchMove, {passive: false});
+cell.addEventListener("touchend", handleTouchEnd, {passive: false});
+cell.addEventListener("touchcancel", handleTouchEnd, {passive: false});
+
+g.appendChild(cell);
+
+}
+}
+
+}
+
+/* GAME */
+
+let touching=false;
+let current="";
+let foundWords=[];
+let selectedCells=[];
+let direction=null;
+
+/* ÉVÉNEMENTS TACTILES AMÉLIORÉS */
+
+function getCellFromTouch(touch) {
+const element = document.elementFromPoint(touch.clientX, touch.clientY);
+if (element && element.classList.contains("cell")) {
+return element;
+}
+return null;
+}
+
+function handleTouchStart(e) {
+e.preventDefault();
+const cell = e.target;
+if (cell.classList.contains("cell")) {
+touching = true;
+selectedCells = [];
+current = "";
+direction = null;
+add(cell);
+}
+}
+
+function handleTouchMove(e) {
+e.preventDefault();
+if (!touching) return;
+
+const touch = e.touches[0];
+const cell = getCellFromTouch(touch);
+
+if (cell && !cell.classList.contains("found")) {
+const last = selectedCells[selectedCells.length - 1];
+
+if (last && cell !== last) {
+let dx = Math.sign(parseInt(cell.dataset.col) - parseInt(last.dataset.col));
+let dy = Math.sign(parseInt(cell.dataset.row) - parseInt(last.dataset.row));
+
+if (direction === null && selectedCells.length === 1) {
+direction = {dx, dy};
+if (!selectedCells.includes(cell)) {
+add(cell);
+}
+return;
+}
+
+if (direction && dx === direction.dx && dy === direction.dy) {
+if (!selectedCells.includes(cell)) {
+add(cell);
+}
+}
+}
+}
+}
+
+function handleTouchEnd(e) {
+e.preventDefault();
+end();
+}
+
+/* ÉVÉNEMENTS SOURIS (pour desktop) */
+
+document.addEventListener("mousedown", e => {
+if (e.target.classList.contains("cell")) {
+touching = true;
+selectedCells = [];
+current = "";
+direction = null;
+add(e.target);
+}
+});
+
+document.addEventListener("mousemove", e => {
+if (!touching) return;
+
+const el = document.elementFromPoint(e.clientX, e.clientY);
+
+if (el && el.classList.contains("cell") && !el.classList.contains("found")) {
+const last = selectedCells[selectedCells.length - 1];
+
+if (last && el !== last) {
+let dx = Math.sign(parseInt(el.dataset.col) - parseInt(last.dataset.col));
+let dy = Math.sign(parseInt(el.dataset.row) - parseInt(last.dataset.row));
+
+if (direction === null && selectedCells.length === 1) {
+direction = {dx, dy};
+if (!selectedCells.includes(el)) {
+add(el);
+}
+return;
+}
+
+if (direction && dx === direction.dx && dy === direction.dy) {
+if (!selectedCells.includes(el)) {
+add(el);
+}
+}
+}
+}
+}
+});
+
+document.addEventListener("mouseup", end);
+
+/* ADD CELL */
+
+function add(cell){
+
+if(!selectedCells.includes(cell) && !cell.classList.contains("found")){
+
+selectedCells.push(cell);
+cell.classList.add("active");
+current+=cell.innerText;
+
+}
+
+}
+
+/* END */
+
+function end(){
+
+touching=false;
+
+let reversed=current.split("").reverse().join("");
+
+if(words.includes(current)||words.includes(reversed)){
+
+let found=words.includes(current)?current:reversed;
+
+if(!foundWords.includes(found)){
+
+foundWords.push(found);
+
+selectedCells.forEach(c=>{
+
+c.classList.add("found");
+c.classList.remove("active");
+c.classList.add("found-anim");
+
+setTimeout(()=>c.classList.remove("found-anim"),500);
+
+});
+
+updateList();
+
+}
+
+}
+
+selectedCells.forEach(c=>c.classList.remove("active"));
+
+selectedCells=[];
+current="";
+direction=null;
+
+if(foundWords.length===words.length){
+document.getElementById("result").innerText="🎉 GG!";
+}
+
+}
+
+/* WORD LIST */
+
+function updateList(){
+
+let html="";
+
+words.forEach(w=>{
+
+html+=foundWords.includes(w)
+? `<span class="word-found"><s>${w}</s></span> `
+: w+" ";
+
+});
+
+document.getElementById("wordList").innerHTML=html;
+
+}
+
+function restartGame(){
+setupGame();
+}
+
+setupGame();
+
+</script>
+
+</body>
+</html>
